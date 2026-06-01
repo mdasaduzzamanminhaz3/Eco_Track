@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    "corsheaders",
     'channels',
     'users',
     'waste',
@@ -50,6 +51,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -81,6 +83,10 @@ TEMPLATES = [
 WSGI_APPLICATION = 'eco_track.wsgi.application'
 ASGI_APPLICATION = 'eco_track.asgi.application'
 
+CORS_ALLOWED_ORIGINS = [
+   'http://localhost:5173',
+   'https://news-ique-client.vercel.app'
+]
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
