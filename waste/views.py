@@ -57,11 +57,6 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
         pickup.actual_weight = float(actual_weight)
         pickup.status = 'COLLECTED'
         pickup.save()
-# Note] Here later we will connect the logic to add wallet and points to the 'rewards' app
-        return Response({
-            'message': 'Pickup request completed successfully and actual weight verified.',
-            'actual_weight': pickup.actual_weight,
-            'status': pickup.status
-            
-            }, status=status.HTTP_200_OK)
+        serializer = self.get_serializer(pickup)
+        return Response(serializer.data, status=status.HTTP_200_OK)
 

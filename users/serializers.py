@@ -10,8 +10,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
 class CustomUserCreateSerializer(UserCreateSerializer):
    class Meta(UserCreateSerializer.Meta):
        model = CustomUser
-       fields = ('id', 'first_name', 'last_name', 'phone_number', 'role', 'email', 'password')
-
+       fields = tuple(UserCreateSerializer.Meta.fields) + ('first_name', 'last_name', 'phone_number', 'role')
+   def create(self, validated_data):
+        user = self.model.objects.create_user(**validated_data)
+        return user
 class CustomUserSerializer(UserSerializer):
     profile = UserProfileSerializer(read_only=True)
     class Meta(UserSerializer.Meta):
