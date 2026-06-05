@@ -18,31 +18,35 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-            user = self.request.user
-            
-            # যদি এটি কোনো নির্দিষ্ট আইডির রিকোয়েস্ট হয় (যেমন: /pickups/5/complete/)
-            if self.detail:
-                if user.role == 'RECYCLER':
-                    # রিসাইক্লার তার নিজের নেওয়া বা ওপেন থাকা যেকোনো অবজেক্ট এক্সেস করতে পারবে
-                    from django.db.models import Q
-                    return PickupRequest.objects.filter(Q(recycler=user) | Q(status='PENDING') | Q(recycler__isnull=True))
-                return PickupRequest.objects.filter(user=user)
-                
-            # লিস্ট বা সাধারণ কুয়েরির জন্য আগের লজিক
+        user = self.request.user
+        
+        # যদি এটি কোনো নির্দিষ্ট আইডির রিকোয়েস্ট হয় (যেমন: /pickups/5/complete/)
+        if self.detail:
             if user.role == 'RECYCLER':
-                is_dashboard = self.request.query_params.get('dashboard') == 'true'
-                
-                if is_dashboard:
-                    from django.db.models import Q
-                    # ড্যাশবোর্ডে নিজের কাজ + মার্কেটের পেন্ডিং কাজ দেখাবে
-                    return PickupRequest.objects.filter(Q(recycler=user) | Q(status='PENDING'))
-                
-                # ফিডে শুধু ওপেন পেন্ডিং কাজ দেখাবে
-                return PickupRequest.objects.filter(status='PENDING')
-            
-            # নরমাল কাস্টমারদের জন্য নিজের তৈরি করা রিকোয়েস্ট
+                from django.db.models import Q
+                return PickupRequest.objects.filter(Q(recycler=user) | Q(status='PENDING') | Q(recycler__isnull=True))
             return PickupRequest.objects.filter(user=user)
-
+            
+        # লিস্ট বা সাধারণ কুয়েরির জন্য লজিক
+        if user.role == 'RECYCLER':
+            is_dashboard = self.request.query_params.get('dashboard') == 'true'
+            is_chat = self.request.query_params.get('chat') == 'true' # 👈 চ্যাটের জন্য নতুন প্যারামিটার চেক
+            
+            if is_dashboard:
+                from django.db.models import Q
+                # ড্যাশবোর্ডে নিজের কাজ + মার্কেটের পেন্ডিং কাজ দেখাবে
+                return PickupRequest.objects.filter(Q(recycler=user) | Q(status='PENDING'))
+            
+            if is_chat:
+                # 🎯 চ্যাট স্ক্রিনের জন্য: রিসাইক্লারের নিজের নেওয়া ACCEPTED এবং COLLECTED কাজগুলোই শুধু দেখাবে
+                return PickupRequest.objects.filter(recycler=user, status__in=['ACCEPTED', 'COLLECTED'])
+            
+            # ফিডে শুধু ওপেন পেন্ডিং কাজ দেখাবে (যখন ড্যাশবোর্ড বা চ্যাট কোনোটিই না)
+            return PickupRequest.objects.filter(status='PENDING')
+        
+        # নরমাল কাস্টমারদের জন্য নিজের তৈরি করা রিকোয়েস্ট
+        return PickupRequest.objects.filter(user=user)
+    
     def perform_create(self, serializer):
         serializer.save(user=self.request.user, status='PENDING') # Set the user and default status when creating a new pickup request
 

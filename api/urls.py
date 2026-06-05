@@ -9,7 +9,9 @@ router.register(r'waste-categories', WasteCategoryViewSet, basename='waste-categ
 router.register(r'pickups', PickupRequestViewSet, basename='pickup')
 router.register(r'rewards', RewardViewSet, basename='reward')
 urlpatterns = [
+
     path('', include(router.urls)),
+    path('', include('chat.urls')), # চ্যাট অ্যাপের রাউটিং অন্তর্ভুক্ত করা হলো
     # djoser auth urls
     path('auth/', include('djoser.urls')),
     path('auth/', include('djoser.urls.jwt')),

@@ -20,5 +20,5 @@ class ChatMessage(models.Model):
         indexes = [
             models.Index(fields=['pickup_request', 'created_at']), # Database indexing to keep chat speed fast
         ]
-def __str__(self):
+    def __str__(self):
         return f"From {self.sender.email} for Pickup {self.pickup_request.id[:8]}... at {self.created_at.strftime('%H:%M')}"
