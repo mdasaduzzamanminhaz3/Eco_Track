@@ -3,11 +3,13 @@ from rest_framework_nested import routers
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, SpectacularRedocView
 from waste.views import WasteCategoryViewSet, PickupRequestViewSet
 from rewards.views import RewardViewSet
+from notifications.views import NotificationViewSet
 router = routers.DefaultRouter()
 
 router.register(r'waste-categories', WasteCategoryViewSet, basename='waste-category')
 router.register(r'pickups', PickupRequestViewSet, basename='pickup')
 router.register(r'rewards', RewardViewSet, basename='reward')
+router.register(r'notifications', NotificationViewSet, basename='notification')
 urlpatterns = [
 
     path('', include(router.urls)),

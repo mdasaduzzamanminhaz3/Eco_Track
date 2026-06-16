@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'rewards',
     'chat',
     'api',
+    'notifications',
     'rest_framework',
     'djoser',
     'drf_spectacular',
