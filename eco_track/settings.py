@@ -11,10 +11,9 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 from pathlib import Path
-
+from decouple import config
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
@@ -147,13 +146,31 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
 }
 
+
+EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_HOST = config('EMAIL_HOST',default='localhost')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS',default=True,cast=bool)
+EMAIL_PORT = config('EMAIL_PORT')
+EMAIL_HOST_USER = config('EMAIL_HOST_USER')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD')
+
+BACKEND_URL = config("BACKEND_URL")
+FRONTEND_URL = config("FRONTEND_URL")
+
+
+
 # Djoser custom serializer settings
 DJOSER = {
+    'EMAIL_FRONTEND_PROTOCOL':config("FRONTEND_PROTOCOL"),
+    'EMAIL_FRONTEND_DOMAIN':config("FRONTEND_DOMAIN"),
     'LOGIN_FIELD': 'email', 
     'USER_CREATE_PASSWORD_RETYPE': True, 
-   'SEND_ACTIVATION_EMAIL': False,          
+   'SEND_ACTIVATION_EMAIL': True,          
     'ACTIVATION_URL': 'activate/{uid}/{token}',
-    'SEND_CONFIRMATION_EMAIL': False,
+    'SEND_CONFIRMATION_EMAIL': True,
+    'PASSWORD_RESET_CONFIRM_URL': 'password-reset-confirm/{uid}/{token}',
+    'SITE_NAME':'EcoTrack',
+    
     'SERIALIZERS': {
         'user_create': 'users.serializers.CustomUserCreateSerializer',
         'user_create_mixin': 'users.serializers.CustomUserSerializer',
