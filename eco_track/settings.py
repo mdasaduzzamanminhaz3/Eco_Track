@@ -68,7 +68,7 @@ AUTH_USER_MODEL = 'users.CustomUser'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -161,6 +161,11 @@ FRONTEND_URL = config("FRONTEND_URL")
 
 # Djoser custom serializer settings
 DJOSER = {
+    'EMAIL': {
+        'activation': 'users.email.ActivationEmail',
+        'password_reset': 'users.email.PasswordResetEmail',
+        'confirmation': 'users.email.ConfirmationEmail',
+    },
     'EMAIL_FRONTEND_PROTOCOL':config("FRONTEND_PROTOCOL"),
     'EMAIL_FRONTEND_DOMAIN':config("FRONTEND_DOMAIN"),
     'LOGIN_FIELD': 'email', 
