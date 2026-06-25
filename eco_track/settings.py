@@ -86,7 +86,7 @@ ASGI_APPLICATION = 'eco_track.asgi.application'
 
 CORS_ALLOWED_ORIGINS = [
    'http://localhost:5173',
-   'https://news-ique-client.vercel.app'
+   'https://ecotrack-production-6bb8.up.railway.app'
 ]
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
