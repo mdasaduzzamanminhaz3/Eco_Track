@@ -90,6 +90,7 @@ CORS_ALLOWED_ORIGINS = [
 ]
 CSRF_TRUSTED_ORIGINS = [
     'https://ecotrack-production-6bb8.up.railway.app',
+    'http://localhost:5173',
 ]
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
