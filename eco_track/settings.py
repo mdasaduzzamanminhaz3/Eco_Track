@@ -24,7 +24,7 @@ SECRET_KEY = 'django-insecure-f17s3ljofmo5m4e#th(&@bzklkg8w-1uzzn2-iz58m44=g#*rm
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -230,3 +230,4 @@ CHANNEL_LAYERS = {
         },
     },
 }
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
