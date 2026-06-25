@@ -13,15 +13,18 @@ django_asgi_app = get_asgi_application()
 # এরপর চ্যানেলস মডিউল ও রাউটিং ইম্পোর্ট করতে হবে
 from channels.routing import ProtocolTypeRouter, URLRouter
 from channels.auth import AuthMiddlewareStack
+from channels.security.websocket import AllowedHostsOriginValidator
 import chat.routing 
 
 # Separating HTTP and WebSocket routing
 application = ProtocolTypeRouter({
     "http": django_asgi_app,
     
-    "websocket": AuthMiddlewareStack(
+    "websocket":AllowedHostsOriginValidator(
+      AuthMiddlewareStack(
         URLRouter(
             chat.routing.websocket_urlpatterns
         )
+      )
     ),
 })
