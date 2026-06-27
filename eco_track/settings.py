@@ -22,7 +22,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-f17s3ljofmo5m4e#th(&@bzklkg8w-1uzzn2-iz58m44=g#*rm'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='*').split(',')
 
@@ -186,9 +186,9 @@ DJOSER = {
     'EMAIL_FRONTEND_DOMAIN':config("FRONTEND_DOMAIN"),
     'LOGIN_FIELD': 'email', 
     'USER_CREATE_PASSWORD_RETYPE': True, 
-   'SEND_ACTIVATION_EMAIL': True,          
+   'SEND_ACTIVATION_EMAIL': False,          
     'ACTIVATION_URL': 'activate/{uid}/{token}',
-    'SEND_CONFIRMATION_EMAIL': True,
+    'SEND_CONFIRMATION_EMAIL': False,
     'PASSWORD_RESET_CONFIRM_URL': 'password-reset-confirm/{uid}/{token}',
     'SITE_NAME':'EcoTrack',
     
