@@ -86,11 +86,14 @@ ASGI_APPLICATION = 'eco_track.asgi.application'
 
 CORS_ALLOWED_ORIGINS = [
    'http://localhost:5173',
-   'https://ecotrack-production-6bb8.up.railway.app'
+   'https://ecotrack-production-6bb8.up.railway.app',
+   'https://eco-track-client-phi.vercel.app'
+
 ]
 CSRF_TRUSTED_ORIGINS = [
     'https://ecotrack-production-6bb8.up.railway.app',
     'http://localhost:5173',
+    'https://eco-track-client-phi.vercel.app'
 ]
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
