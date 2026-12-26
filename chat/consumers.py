@@ -4,30 +4,28 @@ from urllib.parse import parse_qs
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import AccessToken
 
 from waste.models import PickupRequest
 
+from . import events
 from .models import ChatMessage
 
 MAX_MESSAGE_LENGTH = 2000
 
 
-class ChatConsumer(AsyncWebsocketConsumer):
-    """
-    Authenticated chat for one pickup.
+class JWTAuthMixin:
+    """Shared JWT authentication for chat sockets.
 
     The client must present a valid JWT access token, either as the
     ``ecotrack-jwt`` WebSocket subprotocol or as a ``?token=`` query
-    parameter. A bare ``user_id`` is never trusted.
+    parameter. A bare ``user_id`` is never trusted; if one is supplied it
+    must match the token's user.
     """
 
-    async def connect(self):
-        self.pickup_id = self.scope["url_route"]["kwargs"].get("pickup_id", "")
-        self.room_group_name = f"chat_{self.pickup_id}"
-        self.user = None
-
+    async def authenticate(self):
         query = parse_qs(self.scope.get("query_string", b"").decode("utf-8"))
         subprotocols = self.scope.get("subprotocols") or []
         token = None
@@ -40,88 +38,22 @@ class ChatConsumer(AsyncWebsocketConsumer):
 
         user = await self._authenticate(token)
         claimed_user_id = query.get("user_id", [None])[0]
-        if (
-            user is None
-            or (claimed_user_id and str(user.id) != str(claimed_user_id))
-            or not await self._is_participant(user, self.pickup_id)
+        if user is None or (
+            claimed_user_id and str(user.id) != str(claimed_user_id)
         ):
-            await self.close(code=4403)
-            return
+            return None
+        self._subprotocols = subprotocols
+        return user
 
-        self.user = user
-        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
-        # Echo the negotiated subprotocol so browsers accept the socket.
+    async def accept_authed(self):
         await self.accept(
-            subprotocol="ecotrack-jwt" if "ecotrack-jwt" in subprotocols else None
-        )
-
-    async def disconnect(self, close_code):
-        if getattr(self, "room_group_name", None):
-            await self.channel_layer.group_discard(
-                self.room_group_name, self.channel_name
-            )
-
-    async def receive(self, text_data):
-        if self.user is None:
-            return
-        try:
-            data = json.loads(text_data)
-        except (TypeError, ValueError):
-            return
-        if not isinstance(data, dict):
-            return
-
-        if "typing" in data:
-            await self.channel_layer.group_send(
-                self.room_group_name,
-                {
-                    "type": "chat_typing",
-                    "typing": bool(data["typing"]),
-                    "sender_id": str(self.user.id),
-                },
-            )
-            return
-
-        message = str(data.get("message", "")).strip()[:MAX_MESSAGE_LENGTH]
-        if not message:
-            return
-        saved = await self._save_message(message)
-        if saved is None:
-            return
-        await self.channel_layer.group_send(
-            self.room_group_name,
-            {
-                "type": "chat_message",
-                "id": str(saved.id),
-                "message": message,
-                "sender_id": str(self.user.id),
-                "sender_name": (
-                    f"{self.user.first_name} {self.user.last_name}".strip()
-                    or "Eco user"
-                ),
-                "time": saved.created_at.strftime("%I:%M %p"),
-            },
-        )
-
-    async def chat_typing(self, event):
-        await self.send(
-            text_data=json.dumps(
-                {"typing": event["typing"], "sender_id": event["sender_id"]}
+            subprotocol=(
+                "ecotrack-jwt" if "ecotrack-jwt" in self._subprotocols else None
             )
         )
 
-    async def chat_message(self, event):
-        await self.send(
-            text_data=json.dumps(
-                {
-                    "id": event["id"],
-                    "message": event["message"],
-                    "sender_id": event["sender_id"],
-                    "sender_name": event["sender_name"],
-                    "time": event["time"],
-                }
-            )
-        )
+    async def forward_event(self, event):
+        await self.send(text_data=json.dumps(event["payload"]))
 
     @database_sync_to_async
     def _authenticate(self, token):
@@ -137,22 +69,155 @@ class ChatConsumer(AsyncWebsocketConsumer):
         User = get_user_model()
         return User.objects.filter(id=user_id, is_active=True).first()
 
+
+class UserEventsConsumer(JWTAuthMixin, AsyncWebsocketConsumer):
+    """Per-user event stream (``ws/events/``).
+
+    One socket per signed-in client, connected for the whole session —
+    not just while a conversation is open. Receives ``chat.message`` /
+    ``chat.read`` / ``chat.typing`` events for every room the user is in,
+    which drives the live chat list, unread badges and toasts.
+    """
+
+    async def connect(self):
+        self.user = await self.authenticate()
+        if self.user is None:
+            await self.close(code=4403)
+            return
+        self.group_name = events.user_group(self.user.id)
+        await self.channel_layer.group_add(self.group_name, self.channel_name)
+        await self.accept_authed()
+
+    async def disconnect(self, close_code):
+        if getattr(self, "group_name", None):
+            await self.channel_layer.group_discard(
+                self.group_name, self.channel_name
+            )
+
+    async def receive(self, text_data):
+        # The stream is server -> client; ignore anything sent to it
+        # (clients may send pings to keep proxies from idling it out).
+        return
+
+
+class ChatConsumer(JWTAuthMixin, AsyncWebsocketConsumer):
+    """Authenticated chat for one pickup (``ws/chat/<pickup_id>/``)."""
+
+    async def connect(self):
+        self.pickup_id = self.scope["url_route"]["kwargs"].get("pickup_id", "")
+        self.room_group_name = events.room_group(self.pickup_id)
+        self.user = await self.authenticate()
+        participants = (
+            await self._participants(self.pickup_id) if self.user else None
+        )
+        if (
+            self.user is None
+            or participants is None
+            or self.user.id not in participants
+        ):
+            await self.close(code=4403)
+            return
+        self.other_id = next(pid for pid in participants if pid != self.user.id)
+        await self.channel_layer.group_add(self.room_group_name, self.channel_name)
+        await self.accept_authed()
+
+    async def disconnect(self, close_code):
+        if getattr(self, "room_group_name", None) and getattr(self, "user", None):
+            await self.channel_layer.group_discard(
+                self.room_group_name, self.channel_name
+            )
+
+    async def receive(self, text_data):
+        if getattr(self, "user", None) is None:
+            return
+        try:
+            data = json.loads(text_data)
+        except (TypeError, ValueError):
+            return
+        if not isinstance(data, dict):
+            return
+
+        if "typing" in data:
+            payload = events.typing_payload(
+                self.pickup_id, self.user.id, data["typing"]
+            )
+            await events.notify_room(self.pickup_id, payload)
+            # Also reach the partner's chat list ("typing…" preview) even
+            # when they are not inside this conversation.
+            await events.notify_user(self.other_id, payload)
+            return
+
+        if data.get("type") == "read":
+            await self._mark_read_and_notify()
+            return
+
+        message = str(data.get("message", "")).strip()[:MAX_MESSAGE_LENGTH]
+        if not message:
+            return
+        saved, recipient_unread = await self._save_message(message)
+        if saved is None:
+            return
+        payload = events.message_payload(saved)
+        # Echo the client's optimistic id so it can reconcile its bubble.
+        client_id = data.get("client_id")
+        if client_id:
+            payload["message"]["client_id"] = str(client_id)[:64]
+        await events.notify_room(self.pickup_id, payload)
+        # Fan out to both participants' personal streams: the recipient
+        # gets the authoritative unread count for this room (badge +
+        # bold list row), the sender's other devices stay in sync.
+        await events.notify_user(
+            self.other_id,
+            events.message_payload(saved, unread_count=recipient_unread),
+        )
+        await events.notify_user(self.user.id, payload)
+
+    async def _mark_read_and_notify(self):
+        read_at, marked = await self._mark_read()
+        if not marked:
+            return
+        payload = events.read_payload(self.pickup_id, self.user.id, read_at, marked)
+        await events.notify_room(self.pickup_id, payload)
+        await events.notify_user(self.other_id, payload)
+        await events.notify_user(self.user.id, payload)
+
     @database_sync_to_async
-    def _is_participant(self, user, pickup_id):
+    def _participants(self, pickup_id):
         try:
             pickup = PickupRequest.objects.get(id=pickup_id)
         except (PickupRequest.DoesNotExist, ValueError):
-            return False
+            return None
         if pickup.status not in ("ACCEPTED", "COLLECTED"):
-            return False
-        return user.id in (pickup.user_id, pickup.recycler_id)
+            return None
+        if not pickup.recycler_id:
+            return None
+        return (pickup.user_id, pickup.recycler_id)
 
     @database_sync_to_async
     def _save_message(self, message):
         try:
             pickup = PickupRequest.objects.get(id=self.pickup_id)
         except (PickupRequest.DoesNotExist, ValueError):
-            return None
-        return ChatMessage.objects.create(
+            return None, 0
+        saved = ChatMessage.objects.create(
             pickup_request=pickup, sender=self.user, message=message
         )
+        # Unread for the recipient = messages from me they have not read.
+        recipient_unread = ChatMessage.objects.filter(
+            pickup_request=pickup,
+            sender_id=self.user.id,
+            read_at__isnull=True,
+        ).count()
+        return saved, recipient_unread
+
+    @database_sync_to_async
+    def _mark_read(self):
+        now = timezone.now()
+        marked = (
+            ChatMessage.objects.filter(
+                pickup_request_id=self.pickup_id, read_at__isnull=True
+            )
+            .exclude(sender_id=self.user.id)
+            .update(read_at=now, is_read=True)
+        )
+        return now, marked

@@ -1,7 +1,18 @@
 from django.urls import path
-from .views import ChatHistoryView
+
+from .views import ChatHistoryView, ChatMarkReadView, ChatRoomListView
 
 urlpatterns = [
-    # চ্যাট হিস্ট্রি ফেচ করার মেইন এন্ডপয়েন্ট
-    path('pickups/<uuid:pickup_id>/messages/', ChatHistoryView.as_view(), name='chat-history'),
+    # Chat list: partner + last message preview + unread count per room.
+    path("chat/rooms/", ChatRoomListView.as_view(), name="chat-rooms"),
+    path(
+        "chat/rooms/<uuid:pickup_id>/read/",
+        ChatMarkReadView.as_view(),
+        name="chat-mark-read",
+    ),
+    path(
+        "pickups/<uuid:pickup_id>/messages/",
+        ChatHistoryView.as_view(),
+        name="chat-history",
+    ),
 ]

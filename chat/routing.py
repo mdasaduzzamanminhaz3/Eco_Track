@@ -1,7 +1,10 @@
-from django.urls import re_path
+from django.urls import path, re_path
+
 from . import consumers
 
 websocket_urlpatterns = [
-    # Using the pickup request UUID as the chat room URL
-    re_path(r'^ws/chat/(?P<pickup_id>[a-f0-9\-]+)/$', consumers.ChatConsumer.as_asgi()),
+    # Per-user event stream: live chat list / unread badges / toasts.
+    path("ws/events/", consumers.UserEventsConsumer.as_asgi()),
+    # One conversation, keyed by the pickup request UUID.
+    re_path(r"^ws/chat/(?P<pickup_id>[a-f0-9\-]+)/$", consumers.ChatConsumer.as_asgi()),
 ]

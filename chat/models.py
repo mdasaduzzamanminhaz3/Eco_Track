@@ -12,13 +12,18 @@ class ChatMessage(models.Model):
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,related_name='sent_messages')
 
     message = models.TextField()
+    # Read tracking: is_read is kept for backward compatibility and is
+    # always written together with read_at (the source of truth for
+    # unread counts and read receipts).
     is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['created_at'] #Previous messages will be shown first (chronological order)
         indexes = [
-            models.Index(fields=['pickup_request', 'created_at']), # Database indexing to keep chat speed fast
+            models.Index(fields=['pickup_request', 'created_at']),
+            models.Index(fields=['pickup_request', 'sender', 'read_at'], name='chat_unread_idx'),
         ]
     def __str__(self):
         return f"From {self.sender.email} for Pickup {str(self.pickup_request.id)[:8]}... at {self.created_at.strftime('%H:%M')}"
