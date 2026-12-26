@@ -36,6 +36,10 @@ def dedupe_categories(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    # Non-atomic: dedupe DELETEs queue FK trigger events on Postgres, and
+    # the following ALTER TABLE (unique canonical_key) cannot run in the
+    # same transaction ("cannot ALTER TABLE ... pending trigger events").
+    atomic = False
 
     dependencies = [
         ("waste", "0003_recyclinghub_pickuprequest_notes_and_more"),
