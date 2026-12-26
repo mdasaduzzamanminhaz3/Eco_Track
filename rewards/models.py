@@ -25,10 +25,22 @@ class TransactionHistory(models.Model):
     transaction_type = models.CharField(max_length=20, choices=TRANSACTION_TYPES, default ='EARNED')
     points = models.IntegerField()
     description = models.CharField(max_length=255)
+    redemption_code = models.CharField(max_length=32, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['-created_at']
+        constraints = [
+            # A pickup can credit points exactly once, even under races
+            # or repeated saves.
+            models.UniqueConstraint(
+                fields=['pickup_request'],
+                condition=models.Q(
+                    transaction_type='EARNED', pickup_request__isnull=False
+                ),
+                name='unique_earned_transaction_per_pickup',
+            )
+        ]
 
     def __str__(self):
         return f"{self.transaction_type} - {self.points} Pts ({self.wallet.user.email})"

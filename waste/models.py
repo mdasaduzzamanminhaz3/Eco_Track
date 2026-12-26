@@ -28,7 +28,8 @@ class PickupRequest(models.Model):
 
     estimated_weight = models.FloatField(verbose_name="Estimated Weight (KG)")
     actual_weight = models.FloatField(null=True, blank=True,verbose_name="Actual Weight (Recycler Verified in KG)")
-    pickup_address = models.TextField(verbose_name="Pickup Address/Notes")
+    pickup_address = models.TextField(verbose_name="Pickup Address")
+    notes = models.TextField(blank=True, default="", verbose_name="Notes for the recycler")
     latitude = models.DecimalField(max_digits=9,decimal_places=6,null=True, blank=True,verbose_name="Latitude")
     longitude = models.DecimalField(max_digits=9,decimal_places=6,null=True, blank=True,verbose_name="Longitude")
 
@@ -41,3 +42,23 @@ class PickupRequest(models.Model):
 
     def __str__(self):
         return f"Pickup #{str(self.id)[:8]} - {self.user.email} ({self.status})"
+
+class RecyclingHub(models.Model):
+    """Physical drop-off / collection hub shown on the public map."""
+
+    name = models.CharField(max_length=120, unique=True)
+    address = models.CharField(max_length=255, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+    accepted_categories = models.CharField(
+        max_length=255, blank=True, help_text="Comma-separated, e.g. 'Plastic, Paper'"
+    )
+    opening_hours = models.CharField(max_length=120, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name

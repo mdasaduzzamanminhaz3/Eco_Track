@@ -9,6 +9,7 @@ class Notification(models.Model):
         ('REQUEST_ACCEPTED', 'Request Accepted'),
         ('POINTS_EARNED', 'Points Earned'),
         ('NEW_MESSAGE', 'New Message'),
+        ('REQUEST_CANCELLED', 'Request Cancelled'),
     )
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications")
     title = models.CharField(max_length=255)
