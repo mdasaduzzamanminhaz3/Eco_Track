@@ -1,15 +1,35 @@
-from django.db import models
+import re
 import uuid
+
 from django.conf import settings
-# Create your models here.
+from django.db import models
+
+
+def canonical_category_key(name):
+    """Group spelling variants of the same waste type into one key.
+
+    'E-waste'/'E-Waste' -> 'ewaste', 'Metal'/'Metal / Aluminum' -> 'metal'.
+    Used by the unique constraint so duplicate categories with conflicting
+    rates can never be created again.
+    """
+    normalized = re.sub(r"[^a-z0-9]", "", (name or "").lower())
+    if "metal" in normalized or "aluminium" in normalized or "aluminum" in normalized:
+        return "metal"
+    return normalized
+
 
 class WasteCategory(models.Model):
     name = models.CharField(max_length=100, unique=True, verbose_name="Category Name")
+    canonical_key = models.CharField(max_length=100, unique=True, editable=False)
     carbon_multiplier = models.FloatField(default=0.0, verbose_name="CO2 Saved per KG")
     points_multiplier = models.IntegerField(default=0,verbose_name="Points per KG")
 
-    class Meta: 
+    class Meta:
         verbose_name_plural ="Waste Categories"
+
+    def save(self, *args, **kwargs):
+        self.canonical_key = canonical_category_key(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.name
@@ -30,6 +50,17 @@ class PickupRequest(models.Model):
     actual_weight = models.FloatField(null=True, blank=True,verbose_name="Actual Weight (Recycler Verified in KG)")
     pickup_address = models.TextField(verbose_name="Pickup Address")
     notes = models.TextField(blank=True, default="", verbose_name="Notes for the recycler")
+    # When the customer wants the pickup. Both empty = flexible timing.
+    SLOT_CHOICES = (
+        ("MORNING", "Morning (9 AM - 12 PM)"),
+        ("AFTERNOON", "Afternoon (12 - 3 PM)"),
+        ("EVENING", "Evening (3 - 6 PM)"),
+    )
+    scheduled_date = models.DateField(null=True, blank=True, verbose_name="Scheduled Date")
+    scheduled_slot = models.CharField(
+        max_length=20, choices=SLOT_CHOICES, blank=True, default="",
+        verbose_name="Scheduled Time Slot",
+    )
     latitude = models.DecimalField(max_digits=9,decimal_places=6,null=True, blank=True,verbose_name="Latitude")
     longitude = models.DecimalField(max_digits=9,decimal_places=6,null=True, blank=True,verbose_name="Longitude")
 

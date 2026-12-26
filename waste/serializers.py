@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 
 from users.serializers import CustomUserSerializer
@@ -44,6 +45,8 @@ class PickupRequestSerializer(serializers.ModelSerializer):
             "actual_weight",
             "pickup_address",
             "notes",
+            "scheduled_date",
+            "scheduled_slot",
             "latitude",
             "longitude",
             "status",
@@ -82,7 +85,20 @@ class PickupRequestSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Longitude must be between -180 and 180.")
         return value
 
+    def validate_scheduled_date(self, value):
+        if value is not None and value < timezone.localdate():
+            raise serializers.ValidationError("Scheduled date cannot be in the past.")
+        return value
+
     def validate(self, attrs):
+        # Date and slot come as a pair (both set = scheduled, both empty
+        # = flexible). Half a schedule is meaningless to the recycler.
+        date = attrs.get("scheduled_date", getattr(self.instance, "scheduled_date", None))
+        slot = attrs.get("scheduled_slot", getattr(self.instance, "scheduled_slot", ""))
+        if bool(date) != bool(slot):
+            raise serializers.ValidationError(
+                "Choose both a scheduled date and a time slot, or leave both empty for flexible timing."
+            )
         lat = attrs.get("latitude", getattr(self.instance, "latitude", None))
         lng = attrs.get("longitude", getattr(self.instance, "longitude", None))
         if (lat is None) != (lng is None):

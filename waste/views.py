@@ -1,4 +1,7 @@
+import uuid
+
 from django.db import transaction
+from django.http import Http404
 from django.db.models import Q
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -36,6 +39,16 @@ class RecyclingHubViewSet(viewsets.ReadOnlyModelViewSet):
 
 def _is_verified_recycler(user):
     return user.role == "RECYCLER" and user.is_verified_recycler
+
+
+def _valid_uuid(value):
+    try:
+        return uuid.UUID(str(value))
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+_NOT_FOUND = {"error": "Pickup request not found."}
 
 
 class PickupRequestViewSet(viewsets.ModelViewSet):
@@ -78,6 +91,24 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
             return base.filter(status="PENDING", recycler__isnull=True)
         return base.filter(user=user)
 
+    def get_object(self):
+        # A malformed (non-UUID) id is a 404, never a 500 from the ORM
+        # trying to cast it.
+        try:
+            uuid.UUID(str(self.kwargs.get(self.lookup_field)))
+        except (ValueError, AttributeError, TypeError):
+            raise Http404("Pickup request not found.")
+        return super().get_object()
+
+    def create(self, request, *args, **kwargs):
+        if request.user.role == "RECYCLER":
+            return Response(
+                {"error": "Recyclers cannot create pickup requests. "
+                          "Use a customer account to schedule a pickup."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user, status="PENDING")
 
@@ -97,11 +128,14 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         pickup = self.get_object()
-        if pickup.user_id != request.user.id or pickup.status != "PENDING":
+        if pickup.user_id != request.user.id or pickup.status not in (
+            "PENDING",
+            "CANCELLED",
+        ):
             return Response(
                 {
-                    "error": "Only the owner can delete a pending pickup. "
-                    "Use cancel for accepted pickups."
+                    "error": "Only the owner can delete a pending or cancelled "
+                    "pickup. Use cancel for accepted pickups."
                 },
                 status=status.HTTP_403_FORBIDDEN,
             )
@@ -115,6 +149,8 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
                 {"error": "Only verified recyclers can accept pickup requests."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        if _valid_uuid(pk) is None:
+            return Response(_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         with transaction.atomic():
             pickup = (
                 PickupRequest.objects.select_for_update()
@@ -156,10 +192,16 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if _valid_uuid(pk) is None:
+            return Response(_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         with transaction.atomic():
+            # Lock ONLY the pickup row. select_related() on the nullable
+            # recycler FK makes Postgres emit LEFT OUTER JOIN ... FOR UPDATE,
+            # which Postgres rejects ("FOR UPDATE cannot be applied to the
+            # nullable side of an outer join") — that was the live 500 on
+            # complete. Related rows load lazily inside the transaction.
             pickup = (
                 PickupRequest.objects.select_for_update()
-                .select_related("user", "recycler", "category")
                 .filter(pk=pk)
                 .first()
             )
@@ -186,6 +228,8 @@ class PickupRequestViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="cancel")
     def cancel_pickup(self, request, pk=None):
+        if _valid_uuid(pk) is None:
+            return Response(_NOT_FOUND, status=status.HTTP_404_NOT_FOUND)
         with transaction.atomic():
             pickup = (
                 PickupRequest.objects.select_for_update().filter(pk=pk).first()
