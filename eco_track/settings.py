@@ -143,14 +143,10 @@ if not _database_url:
         raise ImproperlyConfigured(
             "DATABASE_URL environment variable is required when DEBUG=False."
         )
-_db_ssl_require = config("DATABASE_SSL_REQUIRE", default=None)
-if _db_ssl_require is None:
-    # Require SSL for remote databases; local/sqlite connections do not use it.
-    _ssl_require = not any(
-        marker in _database_url for marker in ("sqlite", "localhost", "127.0.0.1")
-    )
-else:
-    _ssl_require = str(_db_ssl_require).lower() in ("1", "true", "yes")
+# Railway's private-networking Postgres does not offer SSL, so requiring it
+# breaks every database query. Opt in explicitly with DATABASE_SSL_REQUIRE=True
+# when the database endpoint supports it.
+_ssl_require = config("DATABASE_SSL_REQUIRE", default=False, cast=bool)
 DATABASES = {
     "default": dj_database_url.parse(
         _database_url,
