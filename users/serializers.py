@@ -48,6 +48,9 @@ class CustomUserCreateSerializer(UserCreateSerializer):
 
 class CustomUserSerializer(UserSerializer):
     profile = UserProfileSerializer(required=False)
+    # Convenience top-level upload field (multipart): PATCH auth/users/me/
+    # with form field "avatar". Stored on the nested profile.
+    avatar = serializers.ImageField(write_only=True, required=False)
 
     class Meta(UserSerializer.Meta):
         model = CustomUser
@@ -61,6 +64,7 @@ class CustomUserSerializer(UserSerializer):
             "is_verified_recycler",
             "date_joined",
             "profile",
+            "avatar",
         )
         read_only_fields = ("id", "email", "role", "is_verified_recycler", "date_joined")
 
@@ -71,6 +75,9 @@ class CustomUserSerializer(UserSerializer):
 
     def update(self, instance, validated_data):
         profile_data = validated_data.pop("profile", None)
+        profile_pic = validated_data.pop("avatar", None)
+        if profile_pic is not None:
+            profile_data = {**(profile_data or {}), "profile_pic": profile_pic}
         instance = super().update(instance, validated_data)
         if profile_data is not None:
             profile, _ = UserProfile.objects.get_or_create(user=instance)
