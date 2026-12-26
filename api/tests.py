@@ -267,37 +267,14 @@ class EcoTrackAPITests(APITestCase):
         self.assertEqual(self.customer.profile.address, "Mirpur, Dhaka")
 
     def test_profile_pic_upload_field_accepted(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
         import io
 
         from PIL import Image
 
         buffer = io.BytesIO()
         Image.new("RGB", (2, 2), color=(5, 150, 105)).save(buffer, format="PNG")
-        png = buffer.getvalue()
-        upload = io.BytesIO(png)
+        upload = io.BytesIO(buffer.getvalue())
         upload.name = "avatar.png"
-        self.client.force_authenticate(self.customer)
-        res = self.client.patch(
-            "/api/v1/auth/users/me/",
-            {"profile": {"address": "Mirpur, Dhaka", "latitude": "23.806900",
-                          "longitude": "90.368700"}},
-            format="json",
-        )
-        self.assertEqual(res.status_code, 200, res.data)
-        self.customer.profile.refresh_from_db()
-        self.assertEqual(self.customer.profile.address, "Mirpur, Dhaka")
-
-    def test_profile_pic_upload_field_accepted(self):
-        from django.core.files.uploadedfile import SimpleUploadedFile
-
-        # 1x1 transparent PNG
-        png = bytes.fromhex(
-            "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
-            "1f15c4890000000a49444154789c6360000000020001e221bc33000000"
-            "0049454e44ae426082"
-        )
         self.client.force_authenticate(self.customer)
         res = self.client.patch(
             "/api/v1/auth/users/me/",
