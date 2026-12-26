@@ -95,3 +95,7 @@ git push
 
 This does not delete anything from your disk, and `collectstatic` regenerates
 static files at deploy time.
+
+## Fix-all round (2026-12-26)
+
+Pickup completion lock fix, scheduled date/time slot, category dedupe with canonical keys, coalesced chat notifications, QA-account exclusion from public leaderboard/stats.
