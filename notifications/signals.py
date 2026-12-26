@@ -86,11 +86,34 @@ def chat_notification(sender, instance, created, **kwargs):
     receiver_user = pickup.recycler if instance.sender_id == pickup.user_id else pickup.user
     if receiver_user is None or receiver_user.id == instance.sender_id:
         return
-    Notification.objects.create(
-        user=receiver_user,
-        title="New Message",
-        message=f"New message regarding Pickup #{str(pickup.id)[:8]}",
-        notification_type="NEW_MESSAGE",
-        chat_message=instance,
-        pickup_request=pickup,
+    # Coalesce: one unread notification per conversation, updated with
+    # the latest preview + count instead of a new row per message.
+    sender_name = (
+        f"{instance.sender.first_name} {instance.sender.last_name}".strip()
+        or "Someone"
     )
+    preview = (instance.message or "").strip()[:80]
+    existing = (
+        Notification.objects.filter(
+            user=receiver_user,
+            notification_type="NEW_MESSAGE",
+            pickup_request=pickup,
+            is_read=False,
+        )
+        .order_by("-updated_at")
+        .first()
+    )
+    if existing is not None:
+        existing.count += 1
+        existing.chat_message = instance
+        existing.message = f"{existing.count} new messages from {sender_name}: {preview}"
+        existing.save(update_fields=["count", "chat_message", "message", "updated_at"])
+    else:
+        Notification.objects.create(
+            user=receiver_user,
+            title="New Message",
+            message=f"{sender_name}: {preview}",
+            notification_type="NEW_MESSAGE",
+            chat_message=instance,
+            pickup_request=pickup,
+        )

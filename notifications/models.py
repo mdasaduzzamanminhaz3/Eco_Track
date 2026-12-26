@@ -19,9 +19,13 @@ class Notification(models.Model):
     chat_message = models.ForeignKey(ChatMessage,on_delete=models.SET_NULL, null=True,blank=True)
 
     is_read = models.BooleanField(default=False)
+    # Coalesced notifications (chat) bump count + updated_at instead of
+    # creating a new row per message.
+    count = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ['-updated_at', '-created_at']
     def __str__(self):
         return f"{self.notification_type} for {self.user.email}"

@@ -33,6 +33,7 @@ class RewardViewSet(viewsets.GenericViewSet):
         top_wallets = (
             UserWallet.objects.select_related("user")
             .filter(total_points__gt=0)
+            .exclude(user__email__iendswith="@example.com")
             .order_by("-total_points")[:10]
         )
         data = LeaderboardSerializer(top_wallets, many=True).data

@@ -18,9 +18,13 @@ class PublicStatsView(APIView):
     authentication_classes = []
 
     def get(self, request):
-        collected = PickupRequest.objects.filter(status="COLLECTED")
+        collected = PickupRequest.objects.filter(status="COLLECTED").exclude(
+            user__email__iendswith="@example.com"
+        )
         total_kg = collected.aggregate(total=Sum("actual_weight"))["total"] or 0
-        wallet_totals = UserWallet.objects.aggregate(
+        wallet_totals = UserWallet.objects.exclude(
+            user__email__iendswith="@example.com"
+        ).aggregate(
             carbon=Sum("total_carbon_saved"), points=Sum("total_points")
         )
         return Response(
@@ -29,7 +33,9 @@ class PublicStatsView(APIView):
                 "total_waste_kg": round(float(total_kg), 1),
                 "co2_saved_kg": round(float(wallet_totals["carbon"] or 0), 1),
                 "green_points_issued": wallet_totals["points"] or 0,
-                "registered_users": get_user_model().objects.count(),
+                "registered_users": get_user_model()
+                .objects.exclude(email__iendswith="@example.com")
+                .count(),
                 "recycling_hubs": RecyclingHub.objects.filter(is_active=True).count(),
             }
         )

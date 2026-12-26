@@ -17,14 +17,15 @@ class NotificationViewSet(viewsets.ReadOnlyModelViewSet):
         user = self.request.user
         if getattr(self, "swagger_fake_view", False) or not user.is_authenticated:
             return Notification.objects.none()
-        return Notification.objects.filter(user=user).order_by("-created_at")
+        return Notification.objects.filter(user=user).order_by("-updated_at", "-created_at")
 
     @action(detail=True, methods=["patch"])
     def mark_as_read(self, request, pk=None):
         notification = self.get_object()
         if not notification.is_read:
             notification.is_read = True
-            notification.save(update_fields=["is_read"])
+            notification.count = 1
+            notification.save(update_fields=["is_read", "count", "updated_at"])
         return Response(
             {"status": "Notification marked as read"}, status=status.HTTP_200_OK
         )
