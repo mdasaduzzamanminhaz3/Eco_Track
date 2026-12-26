@@ -16,6 +16,10 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=25, blank=True, verbose_name='last name')
     phone_number = models.CharField(max_length=13, blank=True, verbose_name='phone number')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='USER')
+    # Recyclers must be approved by an admin before they can see the pending
+    # pickup feed (which contains customer locations) or accept jobs.
+    # Existing recyclers were grandfathered as verified in migration 0005.
+    is_verified_recycler = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     date_joined = models.DateTimeField(auto_now_add=True)
