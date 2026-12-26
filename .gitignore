@@ -1,4 +1,19 @@
+# Python / Django
 __pycache__/
+*.py[cod]
+.venv/
+venv/
+staticfiles/
+media/
 db.sqlite3
 .env
-Eco Track Doc
+.env.*
+!.env.example
+
+# Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+.DS_Store

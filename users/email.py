@@ -2,9 +2,8 @@ from djoser import email
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.conf import settings as django_settings
-from django.conf import settings as django_settings
 class ActivationEmail(email.ActivationEmail):
-    template_name='email/activation.html'
+    template_name='emails/activation.html'
 
 class ConfirmationEmail(email.ConfirmationEmail):
     template_name = 'emails/confirmation.html'
