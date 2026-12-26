@@ -331,6 +331,24 @@ class EcoTrackAPITests(APITestCase):
         )
         self.assertEqual(res.status_code, 200)
 
+    def test_categories_public_read_only(self):
+        # Landing page shows categories + points rate before sign-up.
+        res = self.client.get("/api/v1/waste-categories/")
+        self.assertEqual(res.status_code, 200)
+        results = res.data["results"] if isinstance(res.data, dict) else res.data
+        self.assertGreaterEqual(len(results), 6)
+        for row in results:
+            self.assertEqual(
+                set(row.keys()),
+                {"id", "name", "carbon_multiplier", "points_multiplier"},
+            )
+        res = self.client.post(
+            "/api/v1/waste-categories/",
+            {"name": "Hacked", "carbon_multiplier": 1, "points_multiplier": 999},
+            format="json",
+        )
+        self.assertIn(res.status_code, (401, 403, 405))
+
     def test_hubs_public_and_categories_seeded(self):
         res = self.client.get("/api/v1/hubs/")
         self.assertEqual(res.status_code, 200)

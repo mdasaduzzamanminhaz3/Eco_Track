@@ -14,11 +14,16 @@ from .serializers import (
 
 
 class WasteCategoryViewSet(viewsets.ReadOnlyModelViewSet):
-    """Categories are managed in the admin panel; users can only read them."""
+    """Public read-only category list (name + multipliers only).
 
-    queryset = WasteCategory.objects.all()
+    The landing page shows what we collect and the points rate per kg
+    before sign-up, so reads are public; writes stay admin-only because
+    this is a ReadOnlyModelViewSet.
+    """
+
+    queryset = WasteCategory.objects.all().order_by("name")
     serializer_class = WasteCategorySerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.AllowAny]
 
 
 class RecyclingHubViewSet(viewsets.ReadOnlyModelViewSet):
